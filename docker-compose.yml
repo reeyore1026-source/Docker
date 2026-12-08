@@ -1,0 +1,86 @@
+# 한 대의 서버에서 전체를 시험해 보는 용도 (Swarm 배포는 stack.yml)
+#   cp .env.example .env   # 값 채우기
+#   docker compose up -d
+#
+# 지금은 Kafka, MariaDB 만 들어 있다. 다른 서비스는 담당자가 아래 TODO 자리에 추가한다.
+
+services:
+  kafka:
+    image: apache/kafka:${KAFKA_VERSION}
+    hostname: kafka
+    environment:
+      # 브로커 1대 (KRaft, controller 겸용)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      # 1대용: 원본의 복제 3 / min.insync 2 를 1로 낮춘다 (안 바꾸면 쓰기 실패)
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_HEAP_OPTS: -Xms1G -Xmx1G
+      TZ: ${TZ:-Asia/Seoul}
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks: [back_net]
+    restart: unless-stopped
+
+  kafka-init:
+    # 토픽 13개를 만들고 종료하는 일회성 컨테이너
+    image: apache/kafka:${KAFKA_VERSION}
+    depends_on: [kafka]
+    entrypoint: ["/bin/bash", "/scripts/create-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    volumes:
+      - ./kafka/create-topics.sh:/scripts/create-topics.sh:ro
+    networks: [back_net]
+    restart: "no"
+
+  mariadb:
+    image: mariadb:${MARIADB_VERSION}
+    hostname: mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: seoul
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      TZ: ${TZ:-Asia/Seoul}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      # 빈 데이터 디렉터리로 처음 뜰 때만 실행된다 (*.sql, *.sh)
+      - ./mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [db_net]
+    restart: unless-stopped
+
+  # TODO(김민규):  frontend, redis
+  # TODO(남현식):  backend, mongodb
+  # TODO(이고은):  kafka-connect, refiner, redis-writer, collector 계열 (pipeline/)
+  # TODO(최준호):  prometheus, grafana, loki, cadvisor
+
+networks:
+  back_net:
+  db_net:
+
+volumes:
+  kafka-data:
+  mariadb-data:

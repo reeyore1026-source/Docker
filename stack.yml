@@ -1,0 +1,100 @@
+# Docker Swarm 배포용 (manager 에서 실행)
+#
+# 사전 준비
+#   1) 노드 이름표(label): 서비스를 특정 노드에 고정하기 위해 필요
+#        docker node update --label-add role=kafka  <Worker2 호스트명>
+#        docker node update --label-add role=db     <Worker3 호스트명>
+#   2) 비밀번호는 secret 으로 만든다 (파일이나 git 에 두지 않는다)
+#        printf '비밀번호' | docker secret create mariadb_root_password -
+#        printf '비밀번호' | docker secret create mariadb_password -
+#   3) 변수 치환: docker stack deploy 는 .env 파일을 읽지 않는다. 셸에 먼저 올린다.
+#        set -a; source .env; set +a
+#   4) 이미지는 Harbor 에 push 해 둔다. 모든 노드에서 docker login 이 되어 있어야 한다.
+#
+# 배포:  docker stack deploy -c stack.yml --with-registry-auth seoul
+# 확인:  docker stack services seoul ;  docker service ps seoul_kafka
+
+services:
+  kafka:
+    image: ${HARBOR_URL}/seoul/kafka:${KAFKA_VERSION}   # TODO: Harbor 에 올린 이미지 경로 확인
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_HEAP_OPTS: -Xms1G -Xmx1G
+      TZ: Asia/Seoul
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks: [back_net]
+    deploy:
+      replicas: 1                      # 데이터가 있는 서비스는 1개, 노드 고정
+      placement:
+        constraints: [node.labels.role == kafka]
+      resources:
+        limits:
+          memory: 1536M                # heap 1G + 여유
+      restart_policy:
+        condition: on-failure
+
+  mariadb:
+    image: ${HARBOR_URL}/seoul/mariadb:${MARIADB_VERSION}   # TODO: Harbor 이미지 경로 확인
+    hostname: mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/mariadb_root_password
+      MARIADB_PASSWORD_FILE: /run/secrets/mariadb_password
+      MARIADB_DATABASE: seoul
+      MARIADB_USER: ${MARIADB_USER}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+    secrets: [mariadb_root_password, mariadb_password]
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    networks: [db_net]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.role == db]
+      resources:
+        limits:
+          memory: 768M
+      restart_policy:
+        condition: on-failure
+
+  # TODO: frontend, backend, mongodb, redis, elasticsearch, kafka-connect, refiner,
+  #       redis-writer, collector, prometheus, grafana, loki, cadvisor
+  #       (frontend, backend 는 replicas: 2, 서로 다른 PC 에 퍼지게 한다)
+  #       토픽 생성(kafka/create-topics.sh)은 최초 1회 수동 실행하거나 일회성 서비스로 추가
+
+networks:
+  back_net:
+    driver: overlay
+  db_net:
+    driver: overlay
+
+volumes:
+  kafka-data:
+  mariadb-data:
+
+secrets:
+  mariadb_root_password:
+    external: true
+  mariadb_password:
+    external: true

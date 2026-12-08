@@ -1,0 +1,38 @@
+# 비밀번호, 토큰, 인증서는 절대 올리지 않는다
+.env
+*.env
+!.env.example
+secrets/
+secrets.properties
+*.pem
+*.key
+*.p12
+*.jks
+
+# 이미지 백업, 대용량 파일
+*.tar
+*.tar.gz
+*.tar.bz2
+*.zip
+*.csv
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / React
+node_modules/
+build/
+dist/
+
+# 편집기, OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log
