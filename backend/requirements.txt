@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pandas
+sqlalchemy
+pymysql
+argon2-cffi
+pyjwt
+redis
+pymongo
