@@ -11,10 +11,17 @@ Docker Compose / Docker Swarm 으로 확장한다.
 
 | 담당 | 서비스 | 폴더 |
 |---|---|---|
-| 최준호 | Monitoring | `monitoring/` |
+| 최준호 (팀장) | Monitoring, Elasticsearch (Prometheus, Grafana, ES, Kibana, cAdvisor, Portainer) | `monitoring/`, `elasticsearch/` |
 | 김민규 | Frontend, Redis | `frontend/`, `redis/` |
-| 이고은 | Kafka, MariaDB, 데이터 파이프라인 | `kafka/`, `mariadb/`, `pipeline/` |
+| 이고은 | 데이터 파이프라인 (collector, Kafka, refiner, Connect), MariaDB | `pipeline/`, `kafka/`, `mariadb/` |
 | 남현식 | Backend, MongoDB | `backend/`, `mongodb/` |
+
+모든 담당자는 자기 서비스의 Docker 이미지화(Dockerfile)까지 맡는다.
+
+## 발표 시연
+
+1. single node: `docker compose` 로 배포
+2. swarm cluster: `docker stack` 으로 배포
 
 ## 서버(VM) 구성
 
@@ -91,6 +98,6 @@ docker stack services seoul
 
 ## 미결정 사항
 
-- `city.latest` 토픽을 제거하면 redis-writer 가 읽을 토픽을 다시 정해야 한다 (Kafka ↔ Redis 담당 협의)
+- `city.latest` 토픽을 제거하면 redis-writer 가 읽을 토픽을 다시 정해야 한다 (파이프라인 ↔ Redis 담당 협의)
 - MariaDB 복제(Master/Slave)는 1차에서 제외, 단일 컨테이너로 시작
 - 지하철·버스 도착정보 토픽 이름과 스키마
