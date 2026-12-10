@@ -45,7 +45,8 @@ s.attractions.createIndex({ kon_id: 1 }, { unique: true });
 s.attractions.createIndex({ location: "2dsphere" });
 s.createCollection("events");
 s.events.createIndex({ event_id: 1 }, { unique: true });
-s.events.createIndex({ location: "2dsphere" });
+// events 에는 2dsphere 를 두지 않는다: 수집 데이터 일부의 location 이 {latitude, longitude} 형식이라
+// 지도 인덱스가 있으면 저장이 거부된다 (원본 WorkBook 에도 events 인덱스는 없음).
 s.createCollection("articles");
 s.articles.createIndex({ kon_id: 1 }, { unique: true });
 
