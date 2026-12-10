@@ -22,8 +22,8 @@ docker compose up -d mongodb city-events
 ### `/api/*` (경로 그대로 전달)
 | 메서드 | 경로 | 컨테이너:포트 | 상태 |
 |---|---|---|---|
-| POST | `/api/auth/signup` | `team-signup:8000` | 예정 |
-| POST | `/api/auth/login` | `team-login:8000` | 예정 |
+| POST | `/api/auth/signup` | `team-signup:8000` | 올라감 |
+| POST | `/api/auth/login` | `team-login:8000` | 올라감 |
 | GET | `/api/auth/me` | `team-me:8000` | 올라감 |
 | GET | `/api/users/bookmarks` | `team-bookmarks:8000` | 예정 |
 | POST | `/api/users/bookmarks/toggle` | `team-bookmark-toggle:8000` | 예정 |
@@ -47,6 +47,6 @@ docker compose up -d mongodb city-events
 | GET | `/city-api/events` | `city-events:8001` | 올라감 |
 | GET | `/city-api/articles` | `city-articles:8001` | 올라감 |
 | GET | `/city-api/img` | `city-img:8001` | 올라감 |
-| GET | `/city-api/tokens` | `city-tokens:8001` | 예정 |
-| POST | `/city-api/route_usage` | `city-route-usage:8001` | 예정 |
+| GET | `/city-api/tokens` | `city-tokens:8001` | 올라감 |
+| POST | `/city-api/route_usage` | `city-route-usage:8001` | 올라감 |
 | GET | `/city-api/transit_info` | `city-transit:8001` | 올라감 |

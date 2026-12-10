@@ -167,6 +167,28 @@ services:
     <<: *backend
     environment: { <<: *team-env, SERVICE: team-me }
 
+  team-signup:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-signup }
+
+  team-login:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-login }
+
+  city-tokens:
+    <<: *backend
+    # 시작할 때 city_tokens 표를 만들므로 MariaDB 가 준비된 뒤에 띄운다
+    depends_on:
+      mariadb: { condition: service_healthy }
+    environment: { <<: *city-env, SERVICE: city-tokens }
+
+  city-route-usage:
+    <<: *backend
+    # 시작할 때 city_tokens 표를 만들므로 MariaDB 가 준비된 뒤에 띄운다
+    depends_on:
+      mariadb: { condition: service_healthy }
+    environment: { <<: *city-env, SERVICE: city-route-usage }
+
   # TODO(김민규):  frontend, redis
   # TODO(이고은):  kafka-connect, refiner, redis-writer, collector 계열 (pipeline/)
   # TODO(최준호):  prometheus, grafana, loki, cadvisor
