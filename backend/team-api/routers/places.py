@@ -1,5 +1,6 @@
 import json
 from typing import Optional
+import pymysql
 import redis
 from pymongo import MongoClient
 from elasticsearch import Elasticsearch
@@ -29,6 +30,30 @@ def _score(ppltn) -> int:
     if v <= 0:
         return 20
     return max(10, min(98, int(round((v / 65000.0) * 100))))
+
+
+def _latest(code: str) -> dict:
+    """인구·날씨 최신값. live 컬렉션에는 없어서 Redis(latest:POI)와 MariaDB 에서 읽는다. 실패하면 있는 것만 돌려준다."""
+    data = {}
+    try:
+        raw = _redis().get(f"latest:{code}")
+        if raw:
+            data = json.loads(raw)
+    except Exception:
+        pass
+    try:
+        conn = pymysql.connect(**config.MARIADB_SLAVE, cursorclass=pymysql.cursors.DictCursor, connect_timeout=3)
+        try:
+            with conn.cursor() as cur:
+                # 체감온도(sensible_temp)는 파이프라인 데이터에 없다
+                cur.execute("SELECT precipitation, pm10_index, pm25_index FROM city_structured "
+                            "WHERE area_cd = %s ORDER BY ts DESC LIMIT 1", (code,))
+                data.update(cur.fetchone() or {})
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return data
 
 
 @router.get("/api/places/live")
@@ -126,7 +151,7 @@ def get_place_detail(area_cd: str):
         raise HTTPException(status_code=404, detail=f"존재하지 않는 장소 코드입니다: {code}")
 
     place = place or {}
-    live = live or {}
+    live = {**(live or {}), **_latest(code)}
     loc = place.get("location", {})
     coords = loc.get("coordinates", [None, None]) if isinstance(loc, dict) else [None, None]
     commerce = live.get("cmrcl_rsb") if live.get("cmrcl_rsb") else None

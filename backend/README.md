@@ -25,24 +25,24 @@ docker compose up -d mongodb city-events
 | POST | `/api/auth/signup` | `team-signup:8000` | 올라감 |
 | POST | `/api/auth/login` | `team-login:8000` | 올라감 |
 | GET | `/api/auth/me` | `team-me:8000` | 올라감 |
-| GET | `/api/users/bookmarks` | `team-bookmarks:8000` | 예정 |
-| POST | `/api/users/bookmarks/toggle` | `team-bookmark-toggle:8000` | 예정 |
-| POST | `/api/route-recommend` | `team-route:8000` | 예정 |
-| GET | `/api/places/live` | `team-places-live:8000` | 예정 |
-| GET | `/api/places/{area_cd}` | `team-place-detail:8000` | 올라감 (인구·날씨는 미완) |
+| GET | `/api/users/bookmarks` | `team-bookmarks:8000` | 올라감 |
+| POST | `/api/users/bookmarks/toggle` | `team-bookmark-toggle:8000` | 올라감 |
+| POST | `/api/route-recommend` | `team-route:8000` | 올라감 |
+| GET | `/api/places/live` | `team-places-live:8000` | 올라감 |
+| GET | `/api/places/{area_cd}` | `team-place-detail:8000` | 올라감 |
 | GET | `/api/places/{area_cd}/articles` | `team-place-articles:8000` | 올라감 |
-| GET | `/api/places/{area_cd}/hourly` | `team-hourly:8000` | 예정 |
-| GET | `/api/search` | `team-search:8000` | 예정 |
+| GET | `/api/places/{area_cd}/hourly` | `team-hourly:8000` | 올라감 |
+| GET | `/api/search` | `team-search:8000` | 올라감 |
 | GET | `/api/portal/main-feed` | `team-main-feed:8000` | 올라감 |
-| GET | `/api/attractions/nearby` | `team-nearby:8000` | 예정 |
-| POST | `/api/events` | `team-click:8000` | 예정 |
+| GET | `/api/attractions/nearby` | `team-nearby:8000` | 올라감 |
+| POST | `/api/events` | `team-click:8000` | 올라감 |
 
 `/api/places/live` 는 `/api/places/{area_cd}` 보다 **먼저** 매칭해야 한다 (nginx 는 `location = /api/places/live`).
 
 ### `/city-api/*` (`/api/*` 로 바꿔서 전달)
 | 메서드 | 브라우저 경로 | 컨테이너:포트 | 상태 |
 |---|---|---|---|
-| GET | `/city-api/explore` | `city-explore:8001` | 예정 |
+| GET | `/city-api/explore` | `city-explore:8001` | 올라감 |
 | GET | `/city-api/commerce_categories` | `city-commerce:8001` | 올라감 |
 | GET | `/city-api/events` | `city-events:8001` | 올라감 |
 | GET | `/city-api/articles` | `city-articles:8001` | 올라감 |

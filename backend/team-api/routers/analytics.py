@@ -58,11 +58,11 @@ def get_place_hourly(area_cd: str, days: int = Query(7, ge=1, le=90)):
         raw = _redis().get(f"latest:{code}")
         if raw:
             for f in json.loads(raw).get("fcst", []):
-                ft = str(f.get("fcst_time", ""))
+                ft = str(f.get("time") or f.get("fcst_time") or "")
                 if len(ft) >= 13 and ft[11:13].isdigit():
                     fh = int(ft[11:13])
                     if fh > cur_hour:
-                        f_mid = int((float(f.get("ppltn_min", 0)) + float(f.get("ppltn_max", 0))) / 2)
+                        f_mid = int(f.get("mid") or (float(f.get("ppltn_min", 0)) + float(f.get("ppltn_max", 0))) / 2)
                         if f_mid > 0:
                             hourly_map[fh] = {"avg_ppltn": f_mid, "score": _score(f_mid), "is_forecast": True}
     except Exception:

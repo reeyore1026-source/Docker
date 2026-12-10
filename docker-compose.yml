@@ -25,6 +25,12 @@ x-db-env: &db-env
   DB_USER: ${MARIADB_USER:-}
   DB_PASS: ${MARIADB_PASSWORD:-}
   DB_NAME: ${MARIADB_DATABASE:-seoul}
+  # Redis, Elasticsearch 서비스 이름은 redis / elasticsearch 로 가정
+  REDIS_HOST: redis
+  REDIS_PASS: ${REDIS_PASSWORD:-}
+  ES_URL: http://elasticsearch:9200
+  ES_USER: ${ES_USER:-}
+  ES_PASS: ${ES_PASSWORD:-}
 
 x-team-env: &team-env
   <<: *db-env
@@ -188,6 +194,44 @@ services:
     depends_on:
       mariadb: { condition: service_healthy }
     environment: { <<: *city-env, SERVICE: city-route-usage }
+
+  team-places-live:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-places-live }
+
+  team-nearby:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-nearby }
+
+  team-hourly:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-hourly }
+
+  team-bookmarks:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-bookmarks }
+
+  team-bookmark-toggle:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-bookmark-toggle }
+
+  team-route:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-route }
+
+  team-search:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-search }
+
+  city-explore:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-explore }
+
+  team-click:
+    <<: *backend
+    # Kafka 로 보내므로 kafka-net 에도 붙인다
+    networks: [back-net, db-net, kafka-net]
+    environment: { <<: *team-env, SERVICE: team-click }
 
   # TODO(김민규):  frontend, redis
   # TODO(이고은):  kafka-connect, refiner, redis-writer, collector 계열 (pipeline/)
