@@ -6,7 +6,7 @@
 
 # ---- 백엔드 공통 설정: 이미지 1개를 컨테이너들이 같이 쓰고 SERVICE 값만 다르다 ----
 x-backend: &backend
-  image: ${BACKEND_IMAGE:-seoul-backend:0.1.0}
+  image: ${BACKEND_IMAGE:-seoul-backend:0.1.1}
   networks: [back-net, db-net]
   restart: unless-stopped
   healthcheck:

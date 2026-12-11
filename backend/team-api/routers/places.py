@@ -243,6 +243,10 @@ def get_main_feed():
     finally:
         mc.close()
 
+    # 행사 데이터에는 name 만 있고 화면은 title 을 읽는다
+    for e in events:
+        e.setdefault("title", e.get("name"))
+
     return {
         "status": "ok",
         "upcoming_events": events,
