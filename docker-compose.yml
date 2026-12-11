@@ -4,6 +4,43 @@
 #
 # 지금은 Kafka, MariaDB, MongoDB 만 들어 있다. 다른 서비스는 담당자가 아래 TODO 자리에 추가한다.
 
+# ---- 백엔드 공통 설정: 이미지 1개를 컨테이너들이 같이 쓰고 SERVICE 값만 다르다 ----
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-seoul-backend:0.1.1}
+  networks: [back-net, db-net]
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "entry.py", "health"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+
+x-db-env: &db-env
+  MONGO_HOST: mongodb
+  MONGO_USER: backend
+  MONGO_PASS: ${MONGO_BACKEND_PASSWORD:-}
+  MONGO_AUTH: admin
+  DB_HOST: mariadb
+  DB_USER: ${MARIADB_USER:-}
+  DB_PASS: ${MARIADB_PASSWORD:-}
+  DB_NAME: ${MARIADB_DATABASE:-seoul}
+  # Redis, Elasticsearch 서비스 이름은 redis / elasticsearch 로 가정
+  REDIS_HOST: redis
+  REDIS_PASS: ${REDIS_PASSWORD:-}
+  ES_URL: http://elasticsearch:9200
+  ES_USER: ${ES_USER:-}
+  ES_PASS: ${ES_PASSWORD:-}
+
+x-team-env: &team-env
+  <<: *db-env
+  TOKEN_SECRET: ${TOKEN_SECRET:-}
+
+x-city-env: &city-env
+  <<: *db-env
+  SESSION_SECRET: ${SESSION_SECRET:-}
+  TEAM_API: http://team-me:8000
+
 services:
   kafka:
     image: apache/kafka:${KAFKA_VERSION}
@@ -32,7 +69,7 @@ services:
       TZ: ${TZ:-Asia/Seoul}
     volumes:
       - kafka-data:/var/lib/kafka/data
-    networks: [back_net]
+    networks: [kafka-net]
     restart: unless-stopped
 
   kafka-init:
@@ -44,7 +81,7 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
     volumes:
       - ./kafka/create-topics.sh:/scripts/create-topics.sh:ro
-    networks: [back_net]
+    networks: [kafka-net]
     restart: "no"
 
   mariadb:
@@ -69,7 +106,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks: [db_net]
+    networks: [db-net]
     restart: unless-stopped
 
   mongodb:
@@ -93,18 +130,118 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks: [db_net]
-    # ports 는 열지 않는다 (같은 db_net 의 컨테이너만 접속)
+    networks: [db-net]
+    # ports 는 열지 않는다 (같은 db-net 의 컨테이너만 접속)
     restart: unless-stopped
 
+  # ---- 백엔드 (남현식): API 하나당 컨테이너 하나 ----
+  # 빌드: docker compose build city-events
+  city-events:
+    <<: *backend
+    build: ./backend
+    environment: { <<: *city-env, SERVICE: city-events }
+
+  city-articles:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-articles }
+
+  city-commerce:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-commerce }
+
+  city-transit:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-transit }
+
+  city-img:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-img }
+
+  team-main-feed:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-main-feed }
+
+  team-place-articles:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-place-articles }
+
+  team-place-detail:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-place-detail }
+
+  team-me:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-me }
+
+  team-signup:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-signup }
+
+  team-login:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-login }
+
+  city-tokens:
+    <<: *backend
+    # 시작할 때 city_tokens 표를 만들므로 MariaDB 가 준비된 뒤에 띄운다
+    depends_on:
+      mariadb: { condition: service_healthy }
+    environment: { <<: *city-env, SERVICE: city-tokens }
+
+  city-route-usage:
+    <<: *backend
+    # 시작할 때 city_tokens 표를 만들므로 MariaDB 가 준비된 뒤에 띄운다
+    depends_on:
+      mariadb: { condition: service_healthy }
+    environment: { <<: *city-env, SERVICE: city-route-usage }
+
+  team-places-live:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-places-live }
+
+  team-nearby:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-nearby }
+
+  team-hourly:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-hourly }
+
+  team-bookmarks:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-bookmarks }
+
+  team-bookmark-toggle:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-bookmark-toggle }
+
+  team-route:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-route }
+
+  team-search:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-search }
+
+  city-explore:
+    <<: *backend
+    environment: { <<: *city-env, SERVICE: city-explore }
+
+  team-click:
+    <<: *backend
+    # Kafka 로 보내므로 kafka-net 에도 붙인다
+    networks: [back-net, db-net, kafka-net]
+    environment: { <<: *team-env, SERVICE: team-click }
+
   # TODO(김민규):  frontend, redis
-  # TODO(남현식):  backend
   # TODO(이고은):  kafka-connect, refiner, redis-writer, collector 계열 (pipeline/)
   # TODO(최준호):  prometheus, grafana, loki, cadvisor
 
 networks:
-  back_net:
-  db_net:
+  # [ front / back / db / kafka / monitor ]-net
+  back-net:
+  db-net:
+  kafka-net:
 
 volumes:
   kafka-data:
