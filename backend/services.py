@@ -16,6 +16,7 @@ SERVICES = {
     "team-place-articles": (TEAM, "GET", "/api/places/{area_cd}/articles"),
     "team-click": (TEAM, "POST", "/api/events"),
     "team-hourly": (TEAM, "GET", "/api/places/{area_cd}/hourly"),
+    "team-subway": (TEAM, "GET", "/api/places/{area_cd}/subway"),
     "city-explore": (CITY, "GET", "/api/explore"),
     "city-commerce": (CITY, "GET", "/api/commerce_categories"),
     "city-events": (CITY, "GET", "/api/events"),

@@ -6,7 +6,7 @@
 
 # ---- 백엔드 공통 설정: 이미지 1개를 컨테이너들이 같이 쓰고 SERVICE 값만 다르다 ----
 x-backend: &backend
-  image: ${BACKEND_IMAGE:-seoul-backend:0.1.1}
+  image: ${BACKEND_IMAGE:-seoul-backend:0.1.2}
   networks: [back-net, db-net]
   restart: unless-stopped
   healthcheck:
@@ -206,6 +206,10 @@ services:
   team-hourly:
     <<: *backend
     environment: { <<: *team-env, SERVICE: team-hourly }
+
+  team-subway:
+    <<: *backend
+    environment: { <<: *team-env, SERVICE: team-subway }
 
   team-bookmarks:
     <<: *backend
