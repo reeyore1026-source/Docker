@@ -21,7 +21,7 @@ x-db-env: &db-env
   MONGO_USER: backend
   MONGO_PASS: ${MONGO_BACKEND_PASSWORD:-}
   MONGO_AUTH: admin
-  DB_HOST: mariadb
+  DB_HOST: ${DB_HOST:-mariadb}
   DB_USER: ${MARIADB_USER:-}
   DB_PASS: ${MARIADB_PASSWORD:-}
   DB_NAME: ${MARIADB_DATABASE:-seoul}
@@ -231,7 +231,7 @@ services:
     <<: *backend
     # Kafka 로 보내므로 kafka-net 에도 붙인다
     networks: [back-net, db-net, kafka-net]
-    environment: { <<: *team-env, SERVICE: team-click }
+    environment: { <<: *team-env, SERVICE: team-click, KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:-kafka:9092}" }
 
   # TODO(김민규):  frontend, redis
   # TODO(이고은):  kafka-connect, refiner, redis-writer, collector 계열 (pipeline/)
