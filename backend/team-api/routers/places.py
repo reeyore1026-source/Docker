@@ -56,6 +56,83 @@ def _latest(code: str) -> dict:
     return data
 
 
+def _dist_m(lat1, lng1, lat2, lng2):
+    """두 지점 사이 거리(m). 좌표가 없으면 None"""
+    try:
+        from math import asin, cos, radians, sin, sqrt
+        a = sin(radians(lat2 - lat1) / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(radians(lng2 - lng1) / 2) ** 2
+        return int(round(2 * 6371000 * asin(sqrt(a))))
+    except Exception:
+        return None
+
+
+def _arrival(a: dict) -> dict:
+    """city.semi 의 subway[].arrivals[] 한 건을 화면용으로 정리한다. arv_time 은 초 단위."""
+    try:
+        sec = int(float(a.get("arv_time")))
+    except Exception:
+        sec = None
+    return {
+        "line": a.get("line"),
+        "route": a.get("route"),
+        "direction": a.get("dir"),
+        "terminal": a.get("terminal"),
+        "arrive_in_sec": sec,
+        "arrive_in_min": None if sec is None else sec // 60,
+        "message": a.get("msg1") or "",
+        "current_station": a.get("msg2") or "",
+        "status": a.get("info") or "",
+        "next_station_code": a.get("next_stn"),
+        "prev_station_code": a.get("prev_stn"),
+    }
+
+
+@router.get("/api/places/{area_cd}/subway")
+def get_place_subway(area_cd: str, limit: int = Query(4, ge=1, le=20, description="역마다 보여 줄 도착정보 개수")):
+    """A7. 한 장소 주변 지하철역과 실시간 도착정보 (장소에서 가까운 역 순, 도착이 빠른 열차 순). 5분마다 갱신되는 값이라 실시간 도착 API 만큼 촘촘하지 않다."""
+    code = area_cd.strip().upper()
+    mc = _mongo()
+    try:
+        db = mc[config.MONGO_DB]
+        place = db["places"].find_one({"area_cd": code}, {"_id": 0, "area_nm": 1, "location": 1}) or {}
+        live = db["live"].find_one({"area_cd": code}, {"_id": 0, "area_nm": 1, "ts": 1, "subway": 1})
+    finally:
+        mc.close()
+    if not place and not live:
+        raise HTTPException(status_code=404, detail=f"존재하지 않는 장소 코드입니다: {code}")
+    live = live or {}
+
+    loc = place.get("location", {})
+    pc = loc.get("coordinates", [None, None]) if isinstance(loc, dict) else [None, None]
+    stations = []
+    for s in live.get("subway") or []:
+        sc = (s.get("location") or {}).get("coordinates") or [None, None]
+        arrivals = [_arrival(a) for a in (s.get("arrivals") or [])]
+        arrivals.sort(key=lambda a: (a["arrive_in_sec"] is None, a["arrive_in_sec"] or 0))
+        dist = _dist_m(pc[1], pc[0], sc[1], sc[0]) if None not in (pc[0], pc[1], sc[0], sc[1]) else None
+        stations.append({
+            "name": s.get("name"),
+            "line": s.get("line"),
+            "address": s.get("addr"),
+            "lat": sc[1],
+            "lng": sc[0],
+            "dist_m": dist,
+            "arrival_count": len(arrivals),
+            "arrivals": arrivals[:limit],
+        })
+    stations.sort(key=lambda x: (x["dist_m"] is None, x["dist_m"] or 0))
+
+    return {
+        "status": "ok",
+        "area_cd": code,
+        "area_nm": live.get("area_nm") or place.get("area_nm") or code,
+        "ts": live.get("ts", ""),
+        "count": len(stations),
+        "has_arrivals": any(x["arrival_count"] for x in stations),
+        "stations": stations,
+    }
+
+
 @router.get("/api/places/live")
 def get_live_places(
     category: Optional[str] = Query(None, description="테마/분류 필터 (고궁, 공원, 발달상권, 인구밀집지역, 관광특구)"),
