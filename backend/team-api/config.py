@@ -7,8 +7,13 @@ env = os.environ.get
 
 MONGO_DB = env("MONGO_DB", "seoul")
 _mongo_auth = f"{quote_plus(env('MONGO_USER'))}:{quote_plus(env('MONGO_PASS', ''))}@" if env("MONGO_USER") else ""
-MONGO_URI = (f"mongodb://{_mongo_auth}{env('MONGO_HOST', 'mongodb')}:{env('MONGO_PORT', '27017')}/"
-             f"?authSource={env('MONGO_AUTH', 'admin')}&directConnection=true")
+# MONGO_REPLSET 이 없으면 한 대에 직접 접속한다 (단일 몽고).
+# 있으면 레플리카셋으로 접속한다. 이때 MONGO_HOST 는 쉼표로 여러 개 (예: mongo1,mongo2,mongo3).
+_port = env("MONGO_PORT", "27017")
+_hosts = ",".join(h.strip() if ":" in h else f"{h.strip()}:{_port}"
+                  for h in env("MONGO_HOST", "mongodb").split(",") if h.strip())
+_mongo_opt = (f"replicaSet={env('MONGO_REPLSET')}" if env("MONGO_REPLSET") else "directConnection=true")
+MONGO_URI = f"mongodb://{_mongo_auth}{_hosts}/?authSource={env('MONGO_AUTH', 'admin')}&{_mongo_opt}"
 
 REDIS_CONF = {
     "host": env("REDIS_HOST", "redis"),
