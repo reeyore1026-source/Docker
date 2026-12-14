@@ -531,8 +531,15 @@ def mongo_db():
         raise HTTPException(503, "MongoDB가 설정되지 않았습니다.")
     if _mongo["c"] is None:
         from pymongo import MongoClient
-        kw = dict(host=host, port=int(os.environ.get("MONGO_PORT", 27017)), directConnection=True,
-                  serverSelectionTimeoutMS=4000, connectTimeoutMS=4000, readPreference="primaryPreferred")
+        port = os.environ.get("MONGO_PORT", "27017")
+        replset = os.environ.get("MONGO_REPLSET")
+        if replset:
+            # 레플리카셋: MONGO_HOST 는 쉼표로 여러 개 (예: mongo1,mongo2,mongo3)
+            hosts = [h.strip() if ":" in h else f"{h.strip()}:{port}" for h in host.split(",") if h.strip()]
+            kw = dict(host=hosts, replicaSet=replset)
+        else:
+            kw = dict(host=host, port=int(port), directConnection=True)
+        kw.update(serverSelectionTimeoutMS=4000, connectTimeoutMS=4000, readPreference="primaryPreferred")
         if os.environ.get("MONGO_USER"):
             kw.update(username=os.environ["MONGO_USER"], password=os.environ.get("MONGO_PASS"),
                       authSource=os.environ.get("MONGO_AUTH", "admin"))
